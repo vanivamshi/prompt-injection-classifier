@@ -27,3 +27,8 @@ for s in $SEEDS; do
   step pic.train --name "real_synth_mined-s$s" --files fit synth "${mined[@]}" --seed "$s"
 done
 step pic.evaluate --seeds $SEEDS
+
+# follow-up analyses
+step pic.fixed_recall --seeds $SEEDS
+step pic.paraphrase --seeds $SEEDS
+step pic.curve --seeds $SEEDS

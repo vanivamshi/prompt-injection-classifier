@@ -29,3 +29,9 @@ def bootstrap(labels, flags_a, flags_b=None, n=5000, seed=0):
         means = v[rng.integers(0, len(v), (n, len(v)))].mean(1)
         out[name] = [float(np.quantile(means, q)) for q in (0.025, 0.975)]
     return out
+
+
+def threshold_at_recall(labels, scores, target):
+    """Highest threshold whose recall on these rows is >= target."""
+    pos = np.sort(np.asarray(scores)[np.asarray(labels) == 1])[::-1]
+    return float(pos[int(np.ceil(target * len(pos) - 1e-9)) - 1])

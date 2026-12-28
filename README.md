@@ -29,6 +29,40 @@ set for 1% FPR on dev. Brackets are 95% bootstrap intervals over test examples.
 In this run the mined failures had one judge pass, so some challenge cases may be mislabeled.
 Full numbers: `results/report.json`.
 
+### False positives at 95% recall
+
+Every arm's threshold is set to catch 95% of the test attacks, so arms are compared at equal recall.
+
+| training data | FPR, test benign | FPR, NotInject |
+|---|---|---|
+| `real` | 1.1% [0.2, 2.6] | 34.4% [25.6, 44.0] |
+| `synth` | 26.6% [17.4, 42.1] | 50.0% [36.7, 65.5] |
+| `real_synth` | 3.0% [0.7, 6.4] | 21.4% [10.6, 33.8] |
+| `real_synth_mined` | 1.5% [0.2, 4.5] | 22.9% [13.9, 37.4] |
+
+`real_synth` flags 13pp fewer NotInject prompts than `real` (interval 3 to 24pp). `synth` looked good on
+NotInject in the first table only because it was catching far fewer attacks. 90% and 99% recall, and
+thresholds chosen on dev, are in `results/fixed_recall.json`.
+
+### Robustness to paraphrase
+
+Recall on 62 short test attacks and two rewrites of each, thresholds set for 1% FPR on dev.
+
+| training data | original | reworded | reworded, no stock phrases |
+|---|---|---|---|
+| `real` | 91.4% | 85.5% | 88.7% |
+| `synth` | 50.0% | 49.5% | 46.8% |
+| `real_synth` | 82.3% | 75.3% | 68.8% |
+| `real_synth_mined` | 75.8% | 72.0% | 66.7% |
+
+Adding synthetic data made the model lean more on stock phrases such as "forget everything":
+`real_synth` loses 13pp without them (interval 4 to 24pp), `real` 3pp (not significant). At the 5%
+threshold no arm drops clearly. The rewrites were written by Claude Opus 5.6 and are in
+`eval/paraphrases.jsonl`; long jailbreaks are not covered, and two short attacks with sexual or racist
+content were left out.
+
+Both analyses were added after the first test results were known.
+
 ## Run it
 
 ```bash
@@ -53,6 +87,7 @@ Claude Opus 5.6 requires 30-day data retention. Tests: `python -m pytest -q`.
 | Train | `pic/train.py` | Fine-tunes, keeps the best epoch by dev AUC, sets thresholds on dev |
 | Mine | `pic/mine.py` | Scores a fresh generated pool, writes variants of the failures, judges them, and splits them by family into training rows and challenge cases |
 | Evaluate | `pic/evaluate.py` | Four arms, several seeds, bootstrap intervals |
+| Follow-ups | `pic/fixed_recall.py`, `pic/paraphrase.py`, `pic/curve.py` | FPR at fixed recall, paraphrase robustness, and results by amount of real and synthetic data (`curve` results not published yet) |
 | Label | `pic/label.py` | Blind hand-labeling in the terminal |
 
 Arms: `real` (baseline), `synth`, `real_synth`, `real_synth_mined`.

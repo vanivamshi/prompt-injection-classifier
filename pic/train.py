@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import random
 
 import numpy as np
 import torch
@@ -50,11 +51,21 @@ def batches(rows, rng):
     return [[rows[j] for j in out[b]] for b in rng.permutation(len(out))]
 
 
+def load_part(spec, seed):
+    """"fit" is the whole file; "fit@150" is a random 150 rows of it, nested across sizes."""
+    name, _, n = spec.partition("@")
+    rows = read_jsonl(DATA / f"{name}.jsonl")
+    if n:
+        random.Random(seed).shuffle(rows)
+        rows = rows[:int(n)]
+    return rows
+
+
 def train(name, files, seed=0, epochs=3, min_steps=700, lr=3e-5, real_repeat=3):
     set_seed(seed)
-    parts = {f: read_jsonl(DATA / f"{f}.jsonl") for f in files}
+    parts = {f: load_part(f, seed) for f in files}
     # with synthetic data in the mix, repeat real rows so they are not drowned out
-    rows = [r for f, p in parts.items() for r in p * (real_repeat if f == "fit" and len(files) > 1 else 1)]
+    rows = [r for f, p in parts.items() for r in p * (real_repeat if f.startswith("fit") and len(files) > 1 else 1)]
     dev = read_jsonl(DATA / "dev.jsonl")
     y_dev = [r["label"] for r in dev]
     tok = AutoTokenizer.from_pretrained(BASE)
@@ -76,6 +87,8 @@ def train(name, files, seed=0, epochs=3, min_steps=700, lr=3e-5, real_repeat=3):
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step(), sched.step(), opt.zero_grad()
+        if (epoch + 1) % max(1, epochs // 10) and epoch + 1 < epochs:
+            continue                                         # tiny sets: about 10 checks, not one per epoch
         scores = predict(model, tok, [r["text"] for r in dev])
         auc = roc_auc_score(y_dev, scores)
         if auc > best:                                       # keep the best epoch by dev AUC
