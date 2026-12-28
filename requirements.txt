@@ -1,0 +1,9 @@
+torch
+transformers
+datasets
+scikit-learn
+numpy
+pydantic
+anthropic   # only for --backend claude
+vllm        # only for --backend local (needs a CUDA GPU)
+pytest
